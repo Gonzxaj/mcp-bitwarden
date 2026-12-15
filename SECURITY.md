@@ -33,7 +33,7 @@
 | T7 | Manipulación de ids | Ids opacos HMAC por sesión. Un id desconocido es `not_found`. Los UUID reales nunca se aceptan desde el cliente. |
 | T8 | Modificación concurrente | Snapshot de `revision_date` y `folder_id` en el plan. Re-sync antes de aplicar y abortar ante diferencias. Verificación posterior. |
 | T9 | Pérdida de integridad de ítems | Solo `/ciphers/move`: el servidor cambia la relación con la carpeta y el blob cifrado no viaja. Test byte a byte del JSON cifrado antes y después. |
-| T10 | Fuga por errores y logs | `PublicError` cerrado. Los logs registran solo eventos y conteos (sin dominios, nombres ni ids reales). Test que busca canarios en logs. |
+| T10 | Fuga por errores y logs | `PublicError` cerrado. Los logs registran solo eventos y conteos (sin dominios, nombres ni ids reales). Nivel fijo INFO: `RUST_LOG` se ignora a propósito, para que nada active logs verbosos de dependencias (URLs, headers). Test que busca canarios en logs. |
 | T11 | Sesión persistente | Solo en RAM. TTL absoluto e inactividad. `lock` manual. SIGTERM bloquea. Sin volúmenes con estado. |
 | T12 | Volcado de memoria o swap | `PR_SET_DUMPABLE=0`, `ulimit core=0`, zeroize de claves y `ZeroizingAllocator`. Se recomienda `memswap_limit = mem_limit`. |
 | T13 | Abuso de recursos | Límite de body (256 KiB), `item_ids ≤ 500`, `limit ≤ 200`, timeouts HTTP, concurrencia limitada (`tower` layers). |
