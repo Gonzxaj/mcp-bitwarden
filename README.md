@@ -17,7 +17,7 @@ An MCP server that lets an AI agent (e.g. Claude Code) **organize** a Bitwarden 
 On the Docker host (Linux, Docker Engine 25 or later, Buildx, a recent Compose v2 and OpenSSL), from the repository root:
 
 ```sh
-docker pull ghcr.io/gonzxaj/mcp-bitwarden:v0.1.0   # or build it: docker build -t vaultmcp:local .
+docker pull ghcr.io/gonzxaj/vaultmcp:v0.1.1   # or build it: docker build -t vaultmcp:local .
 install -d -m 0700 ~/.config/vaultmcp
 scripts/gen-token.sh ~/.config/vaultmcp/token
 sudo install -d -m 0711 /etc/vaultmcp
@@ -27,7 +27,7 @@ cp .env.example .env
 cat /proc/sys/kernel/random/uuid
 ```
 
-Edit `.env`. Set the URL to your server's HTTPS base (without `/api`), the email to the account's email and the UUID to the one you just generated. Keep that UUID across sessions. To use the published image, set `VAULTMCP_IMAGE=ghcr.io/gonzxaj/mcp-bitwarden:v0.1.0`. Do not store passwords or tokens in `.env`, and keep it out of Git.
+Edit `.env`. Set the URL to your server's HTTPS base (without `/api`), the email to the account's email and the UUID to the one you just generated. Keep that UUID across sessions. To use the published image, set `VAULTMCP_IMAGE=ghcr.io/gonzxaj/vaultmcp:v0.1.1`. Do not store passwords or tokens in `.env`, and keep it out of Git.
 
 The generator creates a new file with mode 0600 holding 32 random bytes in base64url. Local Compose mounts the host file keeping its owner and permissions. With rootful Docker and no user namespace remapping, the service copy must be owned by UID 65532 and be private. If you use remapping, set the owner to the matching host UID. To rotate it, generate a new file, update both copies and recreate the container.
 
