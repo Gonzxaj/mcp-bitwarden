@@ -57,6 +57,15 @@ Tests de `TESTING.md` §2: canarios en respuestas, logs, errores y tmpfs; inject
 Dockerfile multi-stage (musl estático, imagen final mínima, usuario no root), los dos Compose (independiente y fragmento para Vaultwarden con `profiles` y `restart: "no"`), guía de Portainer, GitHub Actions (fmt, clippy, test, `cargo-deny`, Trivy, buildx amd64/arm64, SBOM con syft, firma cosign; publicar solo en tags y sin ejecutarlo).
 **Acepta:** imagen amd64 construida y probada localmente. Arm64 construida (requiere buildx + qemu). Mediciones reales en `README.md`: binario, imagen comprimida y descomprimida, RAM en reposo y en operación, CPU, arranque, y clasificación de 100/1.000/10.000 ítems sobre Vaultwarden.
 
+Estado fases 4 y 5 (2026-12-15): hechas.
+- Fase 4: `tests/security.rs`, 8 tests de ataque contra el binario real y Vaultwarden, todos en verde, sin bugs encontrados.
+- Fase 5:
+  - Imagen distroless no-root de 5,1 MiB (amd64 y arm64) y Compose endurecidos.
+  - Prompts TTY de `unlock`/`approve` probados a mano con `docker exec -it`.
+  - Mediciones reales en `README.md`. Faltan la CPU durante operaciones y el tiempo de `unlock` con 10.000 ítems.
+  - El workflow de release no se ejecutó (requiere publicar).
+  - `cargo deny` advierte `RUSTSEC-2026-0543` (`chrono` sin mantenimiento, dependencia transitiva).
+
 ## Fase 6 — Cierre
 
 Conexión real desde Claude Code (`claude mcp add --transport http ...`). Revisión final contra los criterios de aceptación del proyecto. Docs actualizadas. Compatibilidad con Bitwarden cloud verificada con una cuenta de prueba o marcada como pendiente.
