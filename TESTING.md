@@ -8,7 +8,8 @@ Nunca se usa una bóveda real en tests automatizados. Todas las credenciales son
 cargo fmt --check
 cargo clippy --all-targets -- -D warnings
 cargo test                                   # unitarios + seguridad (sin red)
-cargo test --test integration -- --ignored   # requiere Docker: levanta Vaultwarden efímero
+cargo test --test integration -- --ignored   # requiere Docker: cliente Bitwarden contra Vaultwarden efímero
+cargo test --test e2e -- --ignored           # requiere Docker: binario real, pasos 1–10 de §3
 cargo deny check
 ```
 
@@ -40,6 +41,8 @@ Canarios: `CANARY-PW-7f3a`, `CANARY-USER-…`, `CANARY-NOTE-…`, `CANARY-TOTP-�
 ## 3. Integración (Vaultwarden efímero)
 
 Imagen `vaultwarden/server` fijada por digest, `SIGNUPS_ALLOWED=true`, red Docker aislada y datos en tmpfs. La cuenta y los ítems se crean con `bitwarden-crypto` (claves reales y contenido ficticio): login con URI, usuario, contraseña, TOTP, campos, passkey, historial y adjunto; nota segura; ítems sin URI y con IP privada.
+
+Fixture compartido en `tests/common`: solo usa HTTP crudo y `bitwarden-crypto`, no el código bajo prueba. El admin CLI exige TTY, así que `e2e.rs` usa el protocolo del socket directamente; los prompts se prueban a mano.
 
 Flujo: 1 autenticación, 2 desbloqueo, 3 `list_domains`, 4 `create_folder`, 5 `preview_changes`, 6 `approve`, 7 movimiento, 8 integridad (el JSON de cada cipher en `/api/sync` es idéntico antes y después, salvo `folderId`), 9 `lock` (las tools devuelven `vault_locked`), 10 reinicio del contenedor (sesión inexistente).
 

@@ -129,7 +129,7 @@ pub struct Unlocked { keys: VaultKeys /* user key, org keys, local auth hash */,
                       created: Instant, last_used: Instant }
 ```
 
-- `VAULTMCP_SESSION_TTL` (por defecto 30 min) y `VAULTMCP_IDLE_TIMEOUT` (por defecto 10 min). Un timer de tokio bloquea al vencer.
+- `VAULTMCP_SESSION_TTL` (por defecto 30 min, máximo 60 min: la sesión no puede durar más que el access token) y `VAULTMCP_IDLE_TIMEOUT` (por defecto 10 min). Un timer de tokio bloquea al vencer.
 - `lock()` borra todo con zeroize. Se llama en `lock`, expiración, SIGTERM y error de autenticación del servidor.
 
 ### 4.4 Identificadores opacos

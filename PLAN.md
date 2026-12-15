@@ -45,6 +45,8 @@ Pendientes detectados en la revisión, a resolver en la fase 3:
 Unir 2A y 2B. Implementar `approve` y `reject`: TTY, código y contraseña maestra. Validación previa y posterior del plan.
 **Acepta:** flujo completo de `TESTING.md` §3, pasos 1–10, contra Vaultwarden.
 
+Estado (2026-12-15): hecho. `tests/e2e.rs` corre el binario real contra Vaultwarden 1.34.3 y pasa, junto con todos los pendientes de la revisión de la fase 2. Falta probar a mano los prompts con TTY (`unlock`/`approve` vía `docker exec -it`): se hace en la fase 5 con la imagen.
+
 ## Fase 4 — Seguridad (Agente C, tests; Claude, revisión)
 
 Tests de `TESTING.md` §2: canarios en respuestas, logs, errores y tmpfs; injection; ids manipulados; concurrencia; escritura sin aprobación; payloads grandes.
