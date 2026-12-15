@@ -6,7 +6,7 @@ Cada fase cierra solo cuando Claude revisa el código y los criterios pasan con 
 
 - [x] Verificar herramientas, investigar alternativas, decidir arquitectura.
 - [x] `ARCHITECTURE.md`, `SECURITY.md`, `PLAN.md`, `TESTING.md`, `AGENTS.md`, `CLAUDE.md`, `README.md`.
-- [ ] Aprobación del usuario sobre las decisiones pendientes D1–D5.
+- [x] Aprobación del usuario sobre las decisiones D1–D5 (2026-12-15).
 
 ## Fase 1 — Esqueleto y contratos (Claude)
 
@@ -47,10 +47,10 @@ Dockerfile multi-stage (musl estático, imagen final mínima, usuario no root), 
 
 Conexión real desde Claude Code (`claude mcp add --transport http ...`). Revisión final contra los criterios de aceptación del proyecto. Docs actualizadas. Compatibilidad con Bitwarden cloud verificada con una cuenta de prueba o marcada como pendiente.
 
-## Decisiones pendientes del usuario
+## Decisiones tomadas (2026-12-15)
 
-- **D1** Ejecutor de agentes: Codex CLI no está instalado (requiere `npm i -g @openai/codex` + login con la cuenta del usuario) o se usan subagentes de Claude.
-- **D2** Login contra Bitwarden: interactivo en `unlock` (email + contraseña maestra + TOTP u OTP de nuevo dispositivo; ningún secreto de Bitwarden persistido) o API key personal en un archivo secreto.
-- **D3** Licencia GPL-3.0-only (impuesta por `bitwarden-crypto`).
-- **D4** Instalación de herramientas en el host: rustup (Rust ≥ 1.94) y `docker-buildx` + qemu para arm64.
-- **D5** Aprobación con contraseña maestra (recomendado) frente a solo código + TTY.
+- **D1** Implementación delegada a Codex CLI (`codex exec`) en worktrees aislados.
+- **D2** Login interactivo en `unlock`: email, contraseña maestra y TOTP u OTP de nuevo dispositivo. No se persiste ningún secreto de Bitwarden. WebAuthn y Duo como único 2FA: no soportados.
+- **D3** Licencia GPL-3.0-only.
+- **D4** Rust vía rustup en el host. `docker-buildx` + qemu los instala el usuario (sudo).
+- **D5** `approve` exige TTY, código del plan y contraseña maestra.

@@ -1,6 +1,6 @@
 # Arquitectura de VaultMCP
 
-Estado: **propuesta pendiente de aprobación** (fase 0, análisis). Nada de esto está implementado todavía.
+Estado: aprobada el 2026-12-15. Implementación pendiente (ver `PLAN.md`).
 
 ## 1. Resumen
 
@@ -45,7 +45,7 @@ Sin base de datos, sin estado en disco, sin tareas programadas. Detener el conte
 
 Consecuencias:
 
-- Licencia: `bitwarden-crypto` es `GPL-3.0-only OR LicenseRef-Bitwarden-SDK`. Para distribuir una imagen pública, VaultMCP se publica como **GPL-3.0-only**. Requiere confirmación del usuario.
+- Licencia: `bitwarden-crypto` es `GPL-3.0-only OR LicenseRef-Bitwarden-SDK`. VaultMCP se publica como **GPL-3.0-only** (confirmado).
 - MSRV: el workspace de `sdk-internal` 4.0.0 declara `rust-version = 1.94.0`.
 - Riesgo: la API del crate puede cambiar entre versiones. Mitigación: versión exacta, actualización deliberada y suite de integración contra Vaultwarden.
 
@@ -58,7 +58,7 @@ Consecuencias:
 | Capa | Qué protege | Mecanismo |
 |---|---|---|
 | Cliente MCP → VaultMCP | uso de las herramientas | Bearer token aleatorio (≥32 bytes) leído de un archivo montado (`/run/secrets/vaultmcp_token`), comparación en tiempo constante, validación de `Origin`, sin modo "sin auth" |
-| VaultMCP → servidor Bitwarden | acceso a la API | login al momento de `unlock` (ver decisión pendiente D2). El access token vive solo en RAM |
+| VaultMCP → servidor Bitwarden | acceso a la API | login interactivo en `unlock` (email, contraseña maestra y TOTP u OTP de nuevo dispositivo; grant `password`). El access token vive solo en RAM. Ningún secreto de Bitwarden en disco. Device id estable vía `VAULTMCP_DEVICE_ID` (no secreto) |
 | Desbloqueo criptográfico | descifrar la bóveda | contraseña maestra tipeada en `docker exec -it ... unlock`. Se deriva `MasterKey`, se descifra la `UserKey` y la contraseña se borra (zeroize). No se almacena. |
 
 ## 4. Módulos y contratos

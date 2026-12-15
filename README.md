@@ -32,4 +32,4 @@ Instalación, Compose, Portainer y métricas se completan en la fase 5.
 
 ## Licencia
 
-GPL-3.0-only (propuesta; depende de `bitwarden-crypto`).
+GPL-3.0-only (depende de `bitwarden-crypto`).
