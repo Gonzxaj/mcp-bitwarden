@@ -86,7 +86,11 @@ async fn serve() -> Result<(), error::Error> {
     // No core dumps and no same-uid ptrace/proc-mem reads of key material.
     rustix::process::set_dumpable_behavior(rustix::process::DumpableBehavior::NotDumpable)
         .map_err(|_| Error::Config("prctl(PR_SET_DUMPABLE) failed"))?;
-    tracing_subscriber::fmt().with_target(false).init();
+    // Plain text: `docker logs` is not a terminal, and ANSI codes would end up in log files.
+    tracing_subscriber::fmt()
+        .with_target(false)
+        .with_ansi(false)
+        .init();
     let cfg = Arc::new(config::Config::from_env()?);
     let token = cfg.read_token()?;
     let session =
