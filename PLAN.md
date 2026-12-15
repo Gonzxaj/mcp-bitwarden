@@ -70,6 +70,11 @@ Estado fases 4 y 5 (2026-12-15): hechas.
 
 Conexión real desde Claude Code (`claude mcp add --transport http ...`). Revisión final contra los criterios de aceptación del proyecto. Docs actualizadas. Compatibilidad con Bitwarden cloud verificada con una cuenta de prueba o marcada como pendiente.
 
+Estado (2026-12-15): hecho, salvo Bitwarden cloud.
+- Claude Code se conectó a VaultMCP (en contenedor) con `--mcp-config`. Organizó la bóveda demo (6 carpetas, 13 ítems, detectó un duplicado) y generó el plan sin intentar aprobarlo. Se aprobó con `docker exec -it`. Su respuesta no contenía usuarios, URLs, IPs internas ni canarios.
+- Mediciones completas en `README.md`, incluidos el tiempo y la CPU de `unlock` y de las operaciones.
+- **Pendiente: Bitwarden cloud oficial.** Las rutas (`/identity/connect/token`, `/api/sync`, `/api/folders`, `PUT /api/ciphers/move`) están documentadas por Bitwarden, pero no se probaron contra la nube. Quedan sin verificar: el OTP de nuevo dispositivo, el `Auth-Email`, los límites de tasa y el captcha. Requiere una cuenta de prueba dedicada, nunca una bóveda real. Hasta entonces, la compatibilidad soportada es Vaultwarden 1.34.3.
+
 ## Decisiones tomadas (2026-12-15)
 
 - **D1** Implementación delegada a Codex CLI (`codex exec`) en worktrees aislados.

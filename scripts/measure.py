@@ -75,8 +75,9 @@ def measure(image, work, seed, total):
             rootfs = docker("inspect", "--size", "-f", "{{.SizeRootFs}}", cid)
             print(f"| Imagen descomprimida (rootfs) | {rootfs} |")
             print(f"| Binario | {binary.stat().st_size} |")
-            print("\n| Ítems | Healthy (ms) | RAM reposo | CPU reposo | RAM listado (MiB) | Listado (ms) |")
-            print("|---:|---:|---:|---:|---:|---:|")
+            print("\n| Ítems | Healthy (ms) | RAM reposo | CPU reposo | Unlock (ms) | CPU unlock (ms) "
+                  "| RAM listado (MiB) | Listado (ms) | CPU listado (ms) |")
+            print("|---:|---:|---:|---:|---:|---:|---:|---:|---:|")
         start = time.monotonic()
         docker("start", cid)
         while docker("inspect", "-f", "{{.State.Health.Status}}", cid) != "healthy":
@@ -95,9 +96,21 @@ def measure(image, work, seed, total):
             pid = docker("inspect", "-f", "{{.State.Pid}}", cid)
             group = Path(f"/proc/{pid}/cgroup").read_text().split("0::/")[1].strip()
             memory = root / group / "memory.current"
+        cpu_stat = memory.with_name("cpu.stat")
+
+        def cpu_ms():
+            # usage_usec: CPU time of the whole container cgroup, user + system.
+            line = next(l for l in cpu_stat.read_text().splitlines() if l.startswith("usage_usec"))
+            return int(line.split()[1]) / 1000
+
+        c0, t0 = cpu_ms(), time.monotonic()
         docker("exec", cid, "/unlock")
+        unlock_ms, unlock_cpu = (time.monotonic() - t0) * 1000, cpu_ms() - c0
+        c1 = cpu_ms()
         ms, peak = list_domains(port, (work / "token").read_text(), total, memory)
-        print(f"| {total} | {startup:.0f} | {ram.split()[0]} | {cpu} | {peak:.2f} | {ms:.2f} |")
+        list_cpu = cpu_ms() - c1
+        print(f"| {total} | {startup:.0f} | {ram.split()[0]} | {cpu} | {unlock_ms:.0f} | {unlock_cpu:.0f} "
+              f"| {peak:.2f} | {ms:.2f} | {list_cpu:.1f} |")
     finally:
         docker("rm", "-f", cid)
 

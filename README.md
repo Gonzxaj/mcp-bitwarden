@@ -102,15 +102,15 @@ Medido el 2026-12-15 con `scripts/measure.sh` sobre una imagen amd64 de `main`, 
 
 | Binario | Imagen (inspect) | Imagen gzip (`docker save`) | Rootfs descomprimido | Arranque hasta healthy | RAM en reposo | CPU en reposo |
 |---:|---:|---:|---:|---:|---:|---:|
-| 10,4 MiB | 5,1 MiB | 5,1 MiB | 15,6 MiB | ≈1,2 s | ≈1 MiB | 0,00 % |
+| 10,4 MiB | 5,1 MiB | 5,1 MiB | 15,6 MiB | ≈1,2 s | ≈1,3 MiB | 0,00 % |
 
-| Ítems | RAM durante list_domains | Tiempo total paginado |
-|---:|---:|---:|
-| 100 | 2,2 MiB | 3,6 ms |
-| 1.000 | 3,6 MiB | 8,2 ms |
-| 10.000 | 7,5 MiB | 93,6 ms |
+| Ítems | `unlock` (tiempo / CPU) | `list_domains` completo (tiempo / CPU) | RAM pico |
+|---:|---:|---:|---:|
+| 100 | 246 ms / 97 ms | 2,9 ms / 1,2 ms | 2,7 MiB |
+| 1.000 | 266 ms / 96 ms | 6,5 ms / 5,2 ms | 3,2 MiB |
+| 10.000 | 814 ms / 236 ms | 103 ms / 84 ms | 7,0 MiB |
 
-El arranque está dominado por el intervalo del healthcheck (`--start-interval=1s`), así que es un techo, no el tiempo real del proceso. Sin medir todavía: la CPU durante operaciones y el tiempo de `unlock` (KDF + descifrado selectivo) con 10.000 ítems. ARM64: la imagen se construye (5,1 MiB) y el binario arranca bajo qemu; no se midió rendimiento en hardware ARM real.
+`unlock` incluye la KDF (PBKDF2, 600.000 iteraciones), el login, el `/sync` contra Vaultwarden y el descifrado selectivo. La CPU sale de `cpu.stat` del cgroup del contenedor, así que el trabajo del servidor Vaultwarden no cuenta. El arranque está dominado por el intervalo del healthcheck (`--start-interval=1s`), así que es un techo, no el tiempo real del proceso. ARM64: la imagen se construye (5,1 MiB) y el binario arranca bajo qemu; no se midió rendimiento en hardware ARM real.
 
 Desde la raíz, ejecutá `scripts/measure.sh vaultmcp:local` con Docker local en Linux, cgroups v2, Rust, Python 3, OpenSSL y gzip. Devuelve Markdown. Usa Vaultwarden efímero con datos sintéticos y reinicia VaultMCP para 100, 1.000 y 10.000 ítems. Usa la red del host en loopback y el UID del operador para leer el token temporal.
 
