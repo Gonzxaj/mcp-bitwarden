@@ -85,6 +85,8 @@ pub struct PlanDto {
     pub plan_id: String,
     pub approval_code: String,
     pub status: &'static str,
+    /// Error code when `status` is `failed` (e.g. `conflict`: build a new plan).
+    pub failure: Option<&'static str>,
     pub operations: Vec<OpDto>,
     pub conflicts: Vec<ConflictDto>,
     /// Fixed text telling the agent to ask the human to run `vaultmcp approve <plan_id>`.
@@ -554,6 +556,10 @@ impl Tools {
                 Status::Rejected => "rejected",
                 Status::Failed(_) => "failed",
             };
+            let failure = match plan.status {
+                Status::Failed(e) => Some(e.code()),
+                _ => None,
+            };
             let conflicts = if matches!(plan.status, Status::Pending) {
                 plan::validate_against(plan, &u.snapshot)
                     .err()
@@ -577,8 +583,12 @@ impl Tools {
                 plan_id: id,
                 approval_code: plan.approval_code.clone(),
                 status,
+                failure,
                 operations: operations(u, &plan.ops, Some(plan)).operations,
-                next_step: if status == "pending" && conflicts.is_empty() {
+                // Items already in their target are skipped on apply, so they do not block.
+                next_step: if status == "pending"
+                    && conflicts.iter().all(|c| c.kind == "item_already_in_target")
+                {
                     "Ask the human to run vaultmcp approve <plan_id>."
                 } else {
                     ""

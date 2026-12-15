@@ -14,8 +14,6 @@ pub struct TokenResponse {
         deserialize_with = "secret"
     )]
     pub access_token: zeroize::Zeroizing<String>,
-    #[serde(rename = "expires_in", alias = "ExpiresIn")]
-    pub expires_in: u64,
     /// Encrypted user key (wrapped with the master key).
     #[serde(alias = "key")]
     pub key: EncString,

@@ -15,6 +15,8 @@ use std::{
 
 pub struct Unlocked {
     pub keys: VaultKeys,
+    /// KDF parameters from prelogin; `approve` re-derives the master key without network.
+    pub kdf: bitwarden_crypto::Kdf,
     pub token: AccessToken,
     pub snapshot: VaultSnapshot,
     pub ids: IdCodec,
@@ -64,6 +66,12 @@ impl Session {
         };
         u.last_used = now;
         f(u)
+    }
+    /// Whether the session is unlocked, applying expiry but without counting as activity.
+    pub async fn is_unlocked(&self) -> bool {
+        let mut state = self.inner.lock().await;
+        self.expire(&mut state, tokio::time::Instant::now().into_std());
+        matches!(*state, State::Unlocked(_))
     }
     pub async fn set_unlocked(&self, u: Unlocked) {
         *self.inner.lock().await = State::Unlocked(Box::new(u));
@@ -117,9 +125,9 @@ pub(crate) fn fixture() -> Unlocked {
             orgs: HashMap::new(),
             local_auth_hash: String::from("CANARY-MASTER").into(),
         },
+        kdf: bitwarden_crypto::Kdf::default_pbkdf2(),
         token: AccessToken(String::from("CANARY-TOKEN").into()),
         snapshot: VaultSnapshot {
-            taken_at: now,
             folders: vec![FolderEntry {
                 id: FolderId("CANARY-FOLDER-ID".into()),
                 name: "Café".into(),
@@ -133,7 +141,6 @@ pub(crate) fn fixture() -> Unlocked {
                         "https://u:CANARY-PW@sub.example.org/CANARY-URL",
                     )],
                     dup_key: Some([1; 32].into()),
-                    org_owned: false,
                 })
                 .collect(),
             other_item_count: 2,

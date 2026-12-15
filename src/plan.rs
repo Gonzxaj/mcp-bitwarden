@@ -4,6 +4,7 @@
 use crate::bw::{CipherId, FolderId};
 use std::{collections::HashMap, time::Instant};
 
+#[derive(Clone)]
 pub enum Target {
     Existing(FolderId),
     /// Index into the draft's `CreateFolder` ops, exposed to the client as `new_N`.
@@ -11,6 +12,7 @@ pub enum Target {
     NoFolder,
 }
 
+#[derive(Clone)]
 pub enum Op {
     CreateFolder { name: String },
     RenameFolder { id: FolderId, name: String },
@@ -71,17 +73,22 @@ fn normalized(name: &str) -> String {
         .nfc()
         .collect()
 }
-fn names(s: &VaultSnapshot) -> HashSet<String> {
-    s.folders.iter().map(|f| normalized(&f.name)).collect()
+/// Normalized names of existing folders, except `skip` (folders being renamed free their name).
+fn names(s: &VaultSnapshot, skip: &[&FolderId]) -> HashSet<String> {
+    s.folders
+        .iter()
+        .filter(|f| !skip.contains(&&f.id))
+        .map(|f| normalized(&f.name))
+        .collect()
 }
 impl Draft {
-    fn name(&self, s: &VaultSnapshot, name: &str) -> Result<String> {
+    fn name(&self, s: &VaultSnapshot, name: &str, renaming: Option<&FolderId>) -> Result<String> {
         if name.chars().any(control) || !(1..=MAX_NAME_CHARS).contains(&name.trim().chars().count())
         {
             return Err(InvalidParameter.into());
         }
         let key = normalized(name);
-        if names(s).contains(&key)
+        if names(s, renaming.as_slice()).contains(&key)
             || self.ops.iter().any(|op| match op {
                 Op::CreateFolder { name } | Op::RenameFolder { name, .. } => {
                     normalized(name) == key
@@ -94,7 +101,7 @@ impl Draft {
         Ok(name.trim().into())
     }
     pub fn create(&mut self, s: &VaultSnapshot, name: &str) -> Result<()> {
-        let name = self.name(s, name)?;
+        let name = self.name(s, name, None)?;
         self.ops.push(Op::CreateFolder { name });
         Ok(())
     }
@@ -109,7 +116,7 @@ impl Draft {
         {
             return Err(Conflict.into());
         }
-        let name = self.name(s, name)?;
+        let name = self.name(s, name, Some(&id))?;
         self.ops.push(Op::RenameFolder { id, name });
         Ok(())
     }
@@ -190,7 +197,15 @@ impl Plan {
 }
 pub fn validate_against(plan: &Plan, s: &VaultSnapshot) -> Result<(), Vec<Conflict>> {
     let mut errors = vec![];
-    let mut used = names(s);
+    let renamed: Vec<_> = plan
+        .ops
+        .iter()
+        .filter_map(|op| match op {
+            Op::RenameFolder { id, .. } => Some(id),
+            _ => None,
+        })
+        .collect();
+    let mut used = names(s, &renamed);
     let folders: HashSet<_> = s.folders.iter().map(|f| &f.id).collect();
     let items: HashMap<_, _> = s.logins.iter().map(|l| (&l.id, l)).collect();
     let mut created = 0;
@@ -293,7 +308,13 @@ fn fresh_snapshot_conflicts() {
     assert!(d.move_items(s, vec![item], Target::NoFolder).is_err());
     let p = freeze(u.draft, s);
     assert!(validate_against(&p, s).is_ok());
+    // Renaming a folder to its current name is fine; another folder taking the name is not.
     s.folders[0].name = "Archive".into();
+    assert!(validate_against(&p, s).is_ok());
+    s.folders.push(crate::bw::vault::FolderEntry {
+        id: crate::bw::FolderId("other".into()),
+        name: "archive".into(),
+    });
     assert!(matches!(
         validate_against(&p, s).unwrap_err()[0],
         Conflict::FolderNameExists

@@ -12,7 +12,7 @@ use subtle::ConstantTimeEq;
 use super::{CipherId, FolderId, OrgId, model};
 use crate::{domain::HostKind, error::Result};
 use bitwarden_crypto::{EncString, MasterKey, SymmetricCryptoKey};
-use std::{collections::HashMap, time::Instant};
+use std::collections::HashMap;
 use zeroize::Zeroizing;
 
 /// Key material for one unlocked session. Dropped (and zeroized by the crate) on lock.
@@ -84,11 +84,9 @@ pub struct LoginEntry {
     pub revision_date: String,
     pub hosts: Vec<HostKind>,
     pub dup_key: Option<Zeroizing<[u8; 32]>>,
-    pub org_owned: bool,
 }
 
 pub struct VaultSnapshot {
-    pub taken_at: Instant,
     pub folders: Vec<FolderEntry>,
     pub logins: Vec<LoginEntry>,
     /// Non-login, non-deleted items: counted only.
@@ -109,10 +107,8 @@ pub fn snapshot(
         .map(|f| {
             Ok(FolderEntry {
                 id: FolderId(f.id.clone()),
-                name: f
-                    .name
-                    .decrypt_with_key(&keys.user)
-                    .map_err(|_| Error::Crypto)?,
+                // Undecryptable name: keep the folder, show it unnamed instead of failing the sync.
+                name: f.name.decrypt_with_key(&keys.user).unwrap_or_default(),
             })
         })
         .collect::<Result<_>>()?;
@@ -126,7 +122,6 @@ pub fn snapshot(
         let mut entry = LoginEntry {
             id: CipherId(c.id.clone()),
             folder_id: c.folder_id.clone().map(FolderId),
-            org_owned: c.organization_id.is_some(),
             revision_date: c.revision_date.clone(),
             hosts: vec![],
             dup_key: None,
@@ -138,7 +133,6 @@ pub fn snapshot(
         logins.push(entry);
     }
     Ok(VaultSnapshot {
-        taken_at: Instant::now(),
         folders,
         logins,
         other_item_count,
@@ -211,7 +205,6 @@ fn unlock_roundtrip_and_snapshot() {
     let wrapped = UnsignedSharedKey::encapsulate_key_unsigned(&org.0, &public).unwrap();
     let token = model::TokenResponse {
         access_token: Zeroizing::default(),
-        expires_in: 60,
         key,
         private_key: Some(pair.private),
     };

@@ -96,7 +96,8 @@ impl Config {
             server_url: url(&get("VAULTMCP_SERVER_URL", "")?)?,
             email,
             device_id,
-            session_ttl: seconds("VAULTMCP_SESSION_TTL", "1800")?,
+            // Capped at 1h: the session must not outlive the Bitwarden access token.
+            session_ttl: seconds("VAULTMCP_SESSION_TTL", "1800")?.min(Duration::from_secs(3600)),
             idle_timeout: seconds("VAULTMCP_IDLE_TIMEOUT", "600")?,
             plan_ttl: seconds("VAULTMCP_PLAN_TTL", "900")?,
         })
@@ -123,6 +124,21 @@ impl Config {
     }
 }
 use crate::error::{Error, Result};
+
+#[cfg(test)]
+impl Config {
+    pub fn for_tests() -> Self {
+        Self::load(|key| {
+            Ok(match key {
+                "VAULTMCP_SERVER_URL" => Some("http://localhost:9".into()),
+                "VAULTMCP_EMAIL" => Some("test@example.org".into()),
+                "VAULTMCP_DEVICE_ID" => Some("12345678-1234-4567-8123-123456789abc".into()),
+                _ => None,
+            })
+        })
+        .expect("test config")
+    }
+}
 
 #[test]
 fn settings_and_permissions() {
