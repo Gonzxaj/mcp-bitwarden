@@ -4,9 +4,9 @@
 pub enum HostKind {
     /// eTLD+1, lowercase, punycode. Never contains subdomains, ports, paths or credentials.
     Public(String),
-    /// IP literal, localhost, or suffix not in the Public Suffix List.
+    /// IP literal, localhost, or no known ICANN suffix.
     Internal,
-    /// Unparseable or non-http(s) scheme.
+    /// Unparseable, non-http(s) scheme, or bare ICANN suffix.
     Invalid,
 }
 
@@ -52,13 +52,33 @@ pub fn classify(uri: &str) -> HostKind {
     if host.is_empty() || host.split('.').any(str::is_empty) {
         return Invalid;
     }
-    if host == "home.arpa"
-        || host.ends_with(".home.arpa")
-        || !psl::suffix(host.as_bytes()).is_some_and(|s| s.is_known())
-    {
+    if host == "home.arpa" || host.ends_with(".home.arpa") {
         return Internal;
     }
-    psl::domain_str(host).map_or(Internal, |d| Public(d.to_owned()))
+
+    // A private rule can mask the ICANN suffix. Drop labels until the
+    // longest match is ICANN, keeping the original host for the +1 label.
+    let mut candidate = host;
+    while let Some(suffix) = psl::suffix(candidate.as_bytes()) {
+        match suffix.typ() {
+            Some(psl::Type::Icann) => {
+                let prefix = &host[..host.len() - suffix.as_bytes().len()];
+                let Some(labels) = prefix.strip_suffix('.') else {
+                    return Invalid;
+                };
+                let start = labels.rfind('.').map_or(0, |i| i + 1);
+                return Public(host[start..].to_owned());
+            }
+            Some(psl::Type::Private) => {
+                let Some((_, rest)) = candidate.split_once('.') else {
+                    return Internal;
+                };
+                candidate = rest;
+            }
+            None => return Internal,
+        }
+    }
+    Internal
 }
 
 /// Domain chosen for an item: first `Public` host, if any.
@@ -75,9 +95,19 @@ fn domains() {
     for uri in [
         "https://u:p@a.b.Example.co.uk:443/path?q#frag",
         "a.example.co.uk:443",
+        "a.b.example.co.uk",
         "example.co.uk.",
     ] {
         assert_eq!(classify(uri), Public("example.co.uk".into()))
+    }
+    for (host, expected) in [
+        ("casa.dyndns.org", "dyndns.org"),
+        ("usuario.github.io", "github.io"),
+        ("github.io", "github.io"),
+        ("x.blogspot.com", "blogspot.com"),
+        ("foo.s3.amazonaws.com", "amazonaws.com"),
+    ] {
+        assert_eq!(classify(host), Public(expected.into()));
     }
     assert_eq!(classify("bücher.de"), Public("xn--bcher-kva.de".into()));
     for uri in [
@@ -89,12 +119,15 @@ fn domains() {
         "a.local",
         "a.lan",
         "a.internal",
+        "home.arpa",
         "a.home.arpa",
         "a.corp",
     ] {
         assert_eq!(classify(uri), Internal)
     }
     for uri in [
+        "co.uk",
+        "com",
         "androidapp://example.com",
         "ssh://example.com",
         "https://[",
