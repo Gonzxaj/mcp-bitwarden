@@ -124,7 +124,7 @@ Solo se descifran: URIs de login, usuario (para `dup_key`, se descarta enseguida
 
 ```rust
 pub enum SessionState { Locked, Unlocked(Box<Unlocked>) }
-pub struct Unlocked { keys: KeyStore, token: AccessToken, snapshot: VaultSnapshot,
+pub struct Unlocked { keys: VaultKeys /* user key, org keys, local auth hash */, token: AccessToken, snapshot: VaultSnapshot,
                       id_key: [u8; 32], draft: Draft, plans: HashMap<PlanId, Plan>,
                       created: Instant, last_used: Instant }
 ```
