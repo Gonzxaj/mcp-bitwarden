@@ -2,7 +2,7 @@
 
 Servidor MCP que permite a un agente de IA (p. ej. Claude Code) **organizar** una bóveda de Bitwarden o Vaultwarden (dominios, carpetas, duplicados, estadísticas) **sin ver secretos**. Toda escritura requiere aprobación humana con la contraseña maestra.
 
-> Estado: fase de diseño. Ver `PLAN.md`. Aún no hay código.
+> Estado: funcional y probado contra Vaultwarden 1.34.3. Bitwarden cloud oficial sin verificar (ver `PLAN.md`, fase 6).
 
 ## Cómo funciona
 
