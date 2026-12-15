@@ -1,0 +1,34 @@
+services:
+  vaultmcp:
+    image: ${VAULTMCP_IMAGE:-vaultmcp:local}
+    container_name: vaultmcp
+    profiles: ["vaultmcp"]
+    restart: "no"
+    stop_grace_period: 30s
+    read_only: true
+    tmpfs:
+      - /run/vaultmcp:uid=65532,gid=65532,mode=0700,noexec,nosuid,nodev
+      - /tmp:mode=1777,noexec,nosuid,nodev
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ulimits:
+      core: 0
+    mem_limit: ${VAULTMCP_MEMORY:-512m}
+    memswap_limit: ${VAULTMCP_MEMORY:-512m}
+    cpus: "${VAULTMCP_CPUS:-2}"
+    pids_limit: ${VAULTMCP_PIDS:-128}
+    ports:
+      - "127.0.0.1:${VAULTMCP_PORT:-8787}:8787"
+    environment:
+      VAULTMCP_SERVER_URL: ${VAULTMCP_SERVER_URL:?Falta la URL del servidor}
+      VAULTMCP_EMAIL: ${VAULTMCP_EMAIL:?Falta el email}
+      VAULTMCP_DEVICE_ID: ${VAULTMCP_DEVICE_ID:?Falta un UUID estable}
+      VAULTMCP_SESSION_TTL: ${VAULTMCP_SESSION_TTL:-1800}
+      VAULTMCP_IDLE_TIMEOUT: ${VAULTMCP_IDLE_TIMEOUT:-600}
+      VAULTMCP_PLAN_TTL: ${VAULTMCP_PLAN_TTL:-900}
+    secrets:
+      - vaultmcp_token
+
+secrets:
+  vaultmcp_token:
+    file: ${VAULTMCP_TOKEN_PATH:-/etc/vaultmcp/token}

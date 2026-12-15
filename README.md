@@ -12,13 +12,98 @@ Servidor MCP que permite a un agente de IA (p. ej. Claude Code) **organizar** un
 4. Aprobás: `docker exec -it vaultmcp vaultmcp approve <plan_id>`.
 5. Bloqueás (`vaultmcp lock`) o detenés el contenedor. No queda nada desbloqueado.
 
-## Conexión desde Claude Code (previsto)
+## Instalación
+
+En el host Docker (Linux, Docker Engine 25 o superior, Buildx, Compose v2 reciente y OpenSSL), desde la raíz del repositorio:
 
 ```sh
-ssh -N -L 8787:127.0.0.1:8787 usuario@host-docker      # túnel recomendado
+docker build -t vaultmcp:local .
+install -d -m 0700 ~/.config/vaultmcp
+scripts/gen-token.sh ~/.config/vaultmcp/token
+sudo install -d -m 0711 /etc/vaultmcp
+sudo install -o 65532 -g 65532 -m 0400 ~/.config/vaultmcp/token /etc/vaultmcp/token
+cd deploy
+cp .env.example .env
+cat /proc/sys/kernel/random/uuid
+```
+
+Editá `.env`. Reemplazá la URL por la base HTTPS de tu servidor (sin `/api`), el correo por el de la cuenta y el UUID por el recién generado. Conservá ese UUID entre sesiones. No guardes contraseñas ni tokens en `.env` y mantenelo fuera de Git.
+
+El generador crea un archivo nuevo de modo 0600 con 32 bytes aleatorios en base64url. Compose local monta el archivo del host conservando el propietario y los permisos. Con Docker rootful sin remapeo, la copia de servicio debe pertenecer al UID 65532 y ser privada. Si usás remapeo, ajustá el propietario al UID correspondiente del host. Para rotar, generá un archivo nuevo, actualizá ambas copias y recreá el contenedor.
+
+El build fija las bases por digest, usa `Cargo.lock` y compila Rust y C desde la plataforma del builder. En CI la etiqueta OCI de origen apunta al repositorio. En local podés definirla con `--build-arg SOURCE=URL_PUBLICA_DEL_REPOSITORIO` sin incluir credenciales. Para generar también la variante ARM64 sin publicarla:
+
+```sh
+# Desde la raíz
+docker buildx build --platform linux/arm64 --load -t vaultmcp:arm64 .
+```
+
+## Compose
+
+Desde `deploy/` con el archivo independiente:
+
+```sh
+docker compose --profile vaultmcp up -d vaultmcp
+docker compose --profile vaultmcp ps
+docker exec -it vaultmcp vaultmcp status
+docker exec -it vaultmcp vaultmcp unlock
+# Revisá el plan y reemplazá p_XXXX por su identificador.
+docker exec -it vaultmcp vaultmcp approve p_XXXX
+docker exec -it vaultmcp vaultmcp lock
+docker compose --profile vaultmcp stop vaultmcp
+```
+
+El estado `healthy` comprueba el socket admin. La sesión empieza bloqueada y el contenedor se inicia manualmente. **Ejecutá unlock y approve en una terminal que el agente no pueda leer ni controlar.** Negale acceso al daemon Docker. Verificá las operaciones antes de ingresar el código y la contraseña maestra.
+
+Para agregarlo al proyecto Compose de Vaultwarden, copiá las variables necesarias a su entorno y ejecutá desde ese proyecto:
+
+```sh
+docker compose -f compose.yml -f /ruta/deploy/docker-compose.vaultwarden.yml \
+  --profile vaultmcp up -d vaultmcp
+```
+
+El fragmento supone un servicio llamado `vaultwarden` en la red `default` del mismo proyecto. Si usa otra red, indicá su clave en `networks`. No comparte volúmenes. El enlace interno a `http://vaultwarden:80` viaja en claro y requiere una red privada de confianza en el mismo host. Para redes compartidas o entre hosts usá HTTPS.
+
+## Portainer
+
+En Docker Standalone, construí la imagen y prepará el archivo secreto en el host del entorno como en Instalación. En **Stacks → Add stack**, pegá el Compose independiente en el editor, cargá las variables de `.env` y definí `COMPOSE_PROFILES=vaultmcp`. Usá la ruta absoluta del archivo en `VAULTMCP_TOKEN_PATH`. El contenido del secreto queda fuera del editor. Si el editor no activa perfiles, quitá la línea `profiles` solo en la copia de ese stack dedicado.
+
+**Deploy the stack** inicia el servicio. En **Containers → vaultmcp**, usá **Stop** al terminar y **Start** para la próxima sesión. Hacé las operaciones admin por SSH desde tu terminal de confianza. La imagen carece de shell.
+
+## Conexión desde Claude Code
+
+**Nunca publiques MCP en Internet. Usá HTTP plano para MCP solo en loopback o dentro del túnel SSH.** Transferí por SSH la copia privada del token a `~/.config/vaultmcp/token` en el cliente con modo 0600. En una terminal mantené abierto el túnel (si cambiaste el puerto del host, adaptá el último 8787):
+
+```sh
+ssh -N -o ExitOnForwardFailure=yes -L 127.0.0.1:8787:127.0.0.1:8787 usuario@host-docker
+```
+
+En otra terminal del cliente registrá la conexión local. Protegé la configuración de Claude Code porque contiene el bearer y evitá ejecutar el comando con trazado de shell.
+
+```sh
 claude mcp add --transport http vaultmcp http://127.0.0.1:8787/mcp \
   --header "Authorization: Bearer $(cat ~/.config/vaultmcp/token)"
 ```
+
+## Métricas
+
+Medido el 2026-12-15 con `scripts/measure.sh` sobre una imagen amd64 de `main`, en un AMD Ryzen 5 7530U (12 hilos), Docker 29.1.3 y Vaultwarden 1.34.3 efímero en el mismo host. Una sola corrida: tomalo como orden de magnitud, no como benchmark.
+
+| Binario | Imagen (inspect) | Imagen gzip (`docker save`) | Rootfs descomprimido | Arranque hasta healthy | RAM en reposo | CPU en reposo |
+|---:|---:|---:|---:|---:|---:|---:|
+| 10,4 MiB | 5,1 MiB | 5,1 MiB | 15,6 MiB | ≈1,2 s | ≈1 MiB | 0,00 % |
+
+| Ítems | RAM durante list_domains | Tiempo total paginado |
+|---:|---:|---:|
+| 100 | 2,2 MiB | 3,6 ms |
+| 1.000 | 3,6 MiB | 8,2 ms |
+| 10.000 | 7,5 MiB | 93,6 ms |
+
+El arranque está dominado por el intervalo del healthcheck (`--start-interval=1s`), así que es un techo, no el tiempo real del proceso. Sin medir todavía: la CPU durante operaciones y el tiempo de `unlock` (KDF + descifrado selectivo) con 10.000 ítems. ARM64: la imagen se construye (5,1 MiB) y el binario arranca bajo qemu; no se midió rendimiento en hardware ARM real.
+
+Desde la raíz, ejecutá `scripts/measure.sh vaultmcp:local` con Docker local en Linux, cgroups v2, Rust, Python 3, OpenSSL y gzip. Devuelve Markdown. Usa Vaultwarden efímero con datos sintéticos y reinicia VaultMCP para 100, 1.000 y 10.000 ítems. Usa la red del host en loopback y el UID del operador para leer el token temporal.
+
+El script distingue el tamaño de `docker image inspect` del sistema de archivos descomprimido (`SizeRootFs`) porque algunos motores almacenan capas comprimidas. El arranque incluye la espera del primer estado healthy. El reposo se mide bloqueado con Docker Stats. El listado mide todas las páginas de hasta 200 ítems, sin siembra ni desbloqueo, y reporta el máximo de memoria del cgroup muestreado por página. Puede omitir picos entre muestras.
 
 ## Documentación
 
@@ -27,8 +112,6 @@ claude mcp add --transport http vaultmcp http://127.0.0.1:8787/mcp \
 - `PLAN.md`: fases y criterios de aceptación.
 - `TESTING.md`: estrategia y comandos.
 - `AGENTS.md` / `CLAUDE.md`: reglas de desarrollo.
-
-Instalación, Compose, Portainer y métricas se completan en la fase 5.
 
 ## Licencia
 

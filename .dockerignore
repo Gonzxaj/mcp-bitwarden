@@ -1,0 +1,5 @@
+# Solo el manifiesto, el lockfile y las fuentes del binario.
+**
+!Cargo.toml
+!Cargo.lock
+!src/**/*.rs
