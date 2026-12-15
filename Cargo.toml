@@ -22,3 +22,14 @@ url = "2.5.9"
 zeroize = "1.9.2"
 base64 = "0.23.1"
 rpassword = "7"
+data-encoding = "2"
+rand = "0.10"
+schemars = "1"
+tower = { version = "0.5", features = ["limit", "util"] }
+tower-http = { version = "0.6", features = ["timeout"] }
+unicode-general-category = "1"
+unicode-normalization = "0.1"
+uuid = "1"
+
+[dev-dependencies]
+tokio = { version = "1.54.2", features = ["test-util"] }
