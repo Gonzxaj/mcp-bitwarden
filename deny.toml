@@ -1,0 +1,20 @@
+# cargo-deny 0.22 usa -W para los niveles de avisos de RustSec (ver ci.yml).
+[advisories]
+unmaintained = "all"
+yanked = "warn"
+
+[licenses]
+allow = [
+  "GPL-3.0-only", "LicenseRef-Bitwarden-SDK",
+  "Apache-2.0", "MIT", "MIT-0", "ISC", "BSD-2-Clause", "BSD-3-Clause",
+  "Unicode-3.0", "CDLA-Permissive-2.0", "Zlib", "CC0-1.0", "BSL-1.0",
+]
+
+# Cargo.toml no declara license. Verificar el texto GPL del repositorio.
+[[licenses.clarify]]
+name = "vaultmcp"
+expression = "GPL-3.0-only"
+license-files = [{ path = "LICENSE", hash = 0xc5a651aa }]
+
+[bans]
+multiple-versions = "warn"
