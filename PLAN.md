@@ -28,6 +28,18 @@ Cargo workspace de un crate, `Cargo.lock`, módulos vacíos con las firmas de `A
 Trabaja contra un `VaultSnapshot` en memoria (fixture), sin red.
 **Acepta:** tests unitarios de la sección 1 de `TESTING.md` en verde. Las tools responden según los esquemas. 401 sin token. Límites de tamaño aplicados.
 
+## Estado fase 2 (2026-12-15)
+
+2A y 2B integradas en `main`: 18 tests unitarios y 7 de integración (6 locales y 1 contra Vaultwarden 1.34.3), todos en verde. Corrección aplicada: dominio registrable calculado solo con sufijos ICANN de la PSL.
+
+Pendientes detectados en la revisión, a resolver en la fase 3:
+- `admin.rs` lee la configuración del entorno; migrarla a `Config`.
+- `status` refresca la inactividad: agregar una consulta que no la extienda.
+- `approve` debe rechazar planes con conflictos. `item_already_in_target` cuenta como aviso, no como bloqueo.
+- Renombrar una carpeta cambiando solo mayúsculas hoy se rechaza como conflicto.
+- Un nombre de carpeta que no se pueda descifrar hace fallar todo el snapshot; degradar a un nombre vacío.
+- El test de integración todavía no siembra adjuntos.
+
 ## Fase 3 — Integración y aprobación (Claude)
 
 Unir 2A y 2B. Implementar `approve` y `reject`: TTY, código y contraseña maestra. Validación previa y posterior del plan.

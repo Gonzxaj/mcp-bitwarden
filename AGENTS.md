@@ -5,7 +5,7 @@ Leé `ARCHITECTURE.md` (contratos) y `SECURITY.md` antes de tocar código.
 ## Alcance
 
 - Trabajá solo en los archivos asignados a tu tarea. Si un contrato de `ARCHITECTURE.md` §4 no alcanza, detenete y reportalo; no lo cambies por tu cuenta.
-- Un worktree por agente. Commits atómicos con mensajes Conventional Commits, sin atribuciones a agentes ni herramientas.
+- Un worktree por agente. El sandbox no permite escribir en `.git`: no hagas commits; el revisor los hace (Conventional Commits, sin atribuciones).
 - No hagas push, no publiques imágenes y no toques servidores reales.
 
 ## Reglas de seguridad (no negociables)
