@@ -8,12 +8,19 @@ use serde::Deserialize;
 #[derive(Deserialize)]
 #[serde(rename_all = "PascalCase")]
 pub struct TokenResponse {
-    // Plain String: freed memory is wiped by bitwarden-crypto's zeroizing global allocator.
-    pub access_token: String,
+    #[serde(
+        rename = "access_token",
+        alias = "AccessToken",
+        deserialize_with = "secret"
+    )]
+    pub access_token: zeroize::Zeroizing<String>,
+    #[serde(rename = "expires_in", alias = "ExpiresIn")]
     pub expires_in: u64,
     /// Encrypted user key (wrapped with the master key).
+    #[serde(alias = "key")]
     pub key: EncString,
     /// Encrypted RSA private key (wrapped with the user key), needed for org keys.
+    #[serde(alias = "privateKey")]
     pub private_key: Option<EncString>,
 }
 
@@ -73,4 +80,58 @@ pub struct Login {
 #[serde(rename_all = "camelCase")]
 pub struct LoginUri {
     pub uri: Option<EncString>,
+}
+
+pub(crate) fn secret<'de, D: serde::Deserializer<'de>>(
+    d: D,
+) -> Result<zeroize::Zeroizing<String>, D::Error> {
+    String::deserialize(d).map(zeroize::Zeroizing::new)
+}
+
+super::redacted_debug!(
+    TokenResponse,
+    Sync,
+    Profile,
+    ProfileOrg,
+    Folder,
+    Cipher,
+    Login,
+    LoginUri
+);
+
+#[test]
+fn ignores_sensitive_fields() {
+    let fixture = serde_json::json!({
+        "id":"item", "type":1, "revisionDate":"r", "notes":"CANARY-NOTE-x",
+        "fields":[{"value":"CANARY-FIELD-x"}],
+        "passwordHistory":[{"password":"CANARY-PW-7f3a"}],
+        "login":{
+            "password":"CANARY-PW-7f3a", "totp":"CANARY-TOTP-x",
+            "fido2Credentials":[{"keyValue":"CANARY-FIDO-x"}]
+        }
+    });
+    let cipher: Cipher = serde_json::from_value(fixture).unwrap();
+    assert_eq!(format!("{cipher:?}"), "[redacted]");
+    // Exhaustive patterns make any new retained field require review.
+    let Cipher {
+        id,
+        kind,
+        folder_id,
+        organization_id,
+        revision_date,
+        deleted_date,
+        key,
+        login,
+    } = cipher;
+    assert!(
+        id == "item"
+            && kind == 1
+            && revision_date == "r"
+            && folder_id.is_none()
+            && organization_id.is_none()
+            && deleted_date.is_none()
+            && key.is_none()
+    );
+    let Login { username, uris } = login.unwrap();
+    assert!(username.is_none() && uris.is_none());
 }
