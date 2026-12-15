@@ -209,3 +209,66 @@ pub fn strip(mut c: Value) -> Value {
     }
     c
 }
+
+impl Vault {
+    pub async fn seed_folder(&self, name: &str) -> String {
+        self.http
+            .post(format!("{}/api/folders", self.base))
+            .bearer_auth(&self.token)
+            .json(&json!({"name":self.enc(name)}))
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap()["id"]
+            .as_str()
+            .unwrap()
+            .to_owned()
+    }
+
+    /// Vaultwarden 1.34.3, core/ciphers.rs: post_attachment_v2 returns an API-relative URL.
+    pub async fn seed_attachment(&self, id: &str, bytes: &[u8]) {
+        let path = format!("/ciphers/{id}/attachment");
+        let metadata = json!({
+            "fileName": self.enc("CANARY-file"),
+            "key": self.enc("CANARY-key"),
+            "fileSize": bytes.len()
+        });
+        let upload = self
+            .http
+            .post(format!("{}/api{path}/v2", self.base))
+            .bearer_auth(&self.token)
+            .json(&metadata)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap()
+            .json::<Value>()
+            .await
+            .unwrap();
+        assert_eq!(upload["fileUploadType"], 0);
+        let url = upload["url"].as_str().unwrap();
+        assert!(url == format!("{path}/{}", upload["attachmentId"].as_str().unwrap()));
+        // reqwest is built without its multipart feature.
+        let mut body = b"--vault-boundary\r\nContent-Disposition: form-data; name=\"data\"; filename=\"fixture.bin\"\r\nContent-Type: application/octet-stream\r\n\r\n".to_vec();
+        body.extend_from_slice(bytes);
+        body.extend_from_slice(b"\r\n--vault-boundary--\r\n");
+        self.http
+            .post(format!("{}/api{url}", self.base))
+            .bearer_auth(&self.token)
+            .header(
+                "content-type",
+                "multipart/form-data; boundary=vault-boundary",
+            )
+            .body(body)
+            .send()
+            .await
+            .unwrap()
+            .error_for_status()
+            .unwrap();
+    }
+}
