@@ -85,6 +85,17 @@ claude mcp add --transport http vaultmcp http://127.0.0.1:8787/mcp \
   --header "Authorization: Bearer $(cat ~/.config/vaultmcp/token)"
 ```
 
+## Probar sin una bóveda real
+
+`cargo run --example demo` levanta un Vaultwarden efímero (Docker) con una bóveda ficticia: 17 logins de dominios variados, duplicados, una IP privada y una nota. Imprime `URL email device_id` para `VAULTMCP_SERVER_URL`, `VAULTMCP_EMAIL` y `VAULTMCP_DEVICE_ID`. La contraseña maestra de prueba es `CANARY-MASTER-7f3a`. El contenedor vive hasta que se cierra la entrada estándar (Ctrl+D).
+
+Para probar desde Claude Code sin tocar su configuración, usá un archivo temporal con `--mcp-config` (el JSON incluye el bearer, así que debe tener modo 0600):
+
+```sh
+claude -p "Organizá mi bóveda con vaultmcp y generá el plan" \
+  --strict-mcp-config --mcp-config ./mcp.json --allowedTools "mcp__vaultmcp__*"
+```
+
 ## Métricas
 
 Medido el 2026-12-15 con `scripts/measure.sh` sobre una imagen amd64 de `main`, en un AMD Ryzen 5 7530U (12 hilos), Docker 29.1.3 y Vaultwarden 1.34.3 efímero en el mismo host. Una sola corrida: tomalo como orden de magnitud, no como benchmark.
